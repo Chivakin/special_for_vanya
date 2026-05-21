@@ -1,0 +1,59 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: dashboard_user
+      POSTGRES_PASSWORD: dashboard_pass
+      POSTGRES_DB: content_media
+    volumes:
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5432:5432"
+    networks:
+      - dashboard-net
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    environment:
+      NODE_ENV: production
+      PROJECT_STATUS: docker
+      HOST: 0.0.0.0
+      PORT: 3000
+       # --- PostgreSQL ---
+      DB_DIALECT: postgres
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: dashboard_user
+      POSTGRES_PASSWORD: dashboard_pass
+      POSTGRES_DB: content_media
+      POSTGRES_AUTO_LOAD_MODELS: "true"
+      POSTGRES_SYNCHRONIZE: "true"
+      # ------------------------------------------------------------
+      ACCESS_KEY_JWT: your-access-secret
+      REFRESH_KEY_JWT: your-refresh-secret
+    ports:
+      - "3000:3000"
+    depends_on:
+      - postgres
+    networks:
+      - dashboard-net
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.dashboard
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+    networks:
+      - dashboard-net
+
+volumes:
+  pgdata:
+
+networks:
+  dashboard-net:
+    driver: bridge
